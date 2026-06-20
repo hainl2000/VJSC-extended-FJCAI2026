@@ -1,0 +1,84 @@
+# Default configuration for the dual-stream contrastive LDA model.
+# Reproduces the published 5-fold result on dataset2 (AUC = 0.9544, AUPR = 0.9553).
+
+dataset:
+  name: data2          # dataset1 | dataset2 | dataset3
+  root: our_dataset
+
+cv:
+  k_folds: 5
+  seed: 42
+  pos_neg_ratio: 1
+  multi_seed_n: 5         # rank-average ensemble across N seeds per fold
+
+training:
+  epochs: 200
+  early_stop_patience: 30
+  warmup_epochs: 20       # random negatives before optional hard mining
+  batch_size: 16
+  learning_rate: 3.0e-4
+  weight_decay: 2.0e-4
+  device: auto            # auto | cpu | cuda
+  early_stop_by: xgboost  # decoder | xgboost
+  xgb_val_freq: 20        # epochs between XGBoost validation probes
+  xgb_probe_estimators: 200
+  xgb_probe_bags: 2
+  ckpt_top_k: 5           # number of top probe checkpoints rescored with the full XGB head
+  select_metric: auc      # auc | aupr | composite
+  composite_alpha: 0.5    # weight of AUC when select_metric == composite
+  val_fraction: 0.1       # fraction of train positives held out for validation
+
+model:
+  feat_dim: 128
+  latent_dim: 32
+  gnn_layers: 2
+  dropout: 0.2
+  fusion_view: mean       # mean | attention
+  fusion_stream: mean     # mean | gated
+  decoder: multihead      # bilinear | mlp | multihead (4 heads + MLP combiner)
+  decoder_n_heads: 4
+
+losses:
+  lambda_recon: 4.0
+  lambda_contrast: 8.0e-3
+  lambda_sup: 2.0
+  loss_binary: focal      # mse | bce_weighted | focal (binary blocks only; sim blocks always use MSE)
+  focal_gamma: 3.5
+  bce_pos_weight: 1.0
+  lambda_bpr: 1.0
+  lambda_margin: 0.5
+  margin: 0.5
+
+contrastive:
+  tau: 0.05
+  margin: 0.3
+  alpha: 1.0              # view alignment weight
+  beta: 0.1               # type separation weight
+
+sampling:
+  neg_strategy: random    # random | hard | pu
+  hard_top_k: 10
+  exclude_test_pos: true  # held-out test positives are excluded from the negative pool
+
+inference:
+  classifier: xgboost     # decoder | xgboost | both
+  fusion: none            # none | rank | mean (used only when classifier == both)
+  pair_features: plain+topo+dech  # plain | rich | plain+topo | plain+topo+dec | plain+topo+dech
+  xgb_n_estimators: 400
+  xgb_max_depth: 3
+  xgb_learning_rate: 0.05
+  xgb_subsample: 1.0
+  xgb_colsample_bytree: 1.0
+  xgb_min_child_weight: 1
+  xgb_reg_lambda: 1.0
+  xgb_n_bags: 5
+  xgb_neg_ratio: 1
+
+ablation:
+  preset: null            # null | paper_baseline | plus_supervised | plus_multiseed
+
+logging:
+  log_dir: runs
+  experiment: default
+  verbose: true
+  save_predictions: true   # save y_true + scores to runs/{experiment}/fold_*_predictions.csv

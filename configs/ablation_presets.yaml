@@ -1,0 +1,63 @@
+# Ablation presets used in the paper. Each preset is merged on top of
+# configs/default.yaml. The published incremental ablation on dataset2 is:
+#
+#   Row 1: paper_baseline       AUC = 0.9482  AUPR = 0.9501
+#   Row 2: plus_supervised      AUC = 0.9504  AUPR = 0.9512   (+0.0022 / +0.0011)
+#   Row 3: plus_multiseed       AUC = 0.9544  AUPR = 0.9553   (full model)
+
+# Paper-faithful baseline: unsupervised GNN training with reconstruction and
+# contrastive losses, a bilinear decoder, and a single XGBoost classifier on
+# [z_l || z_d].
+paper_baseline:
+  cv:
+    multi_seed_n: 1
+  training:
+    early_stop_by: decoder
+    ckpt_top_k: 1
+  model:
+    decoder: bilinear
+  losses:
+    lambda_sup: 0.0
+    loss_binary: mse
+  inference:
+    pair_features: plain
+    xgb_n_bags: 1
+    xgb_n_estimators: 200
+
+# Adds the supervised pair losses (BCE + BPR + margin), the multi-head
+# bilinear decoder, focal BCE on binary blocks, and topology / decoder-head
+# features for XGBoost. Still one seed and one bag.
+plus_supervised:
+  cv:
+    multi_seed_n: 1
+  training:
+    early_stop_by: decoder
+    ckpt_top_k: 1
+  model:
+    decoder: multihead
+  losses:
+    lambda_sup: 2.0
+    loss_binary: focal
+  inference:
+    pair_features: plain+topo+dech
+    xgb_n_bags: 1
+    xgb_n_estimators: 400
+
+# Full model: adds 5-seed rank-average ensembling, XGBoost-probe early
+# stopping with a top-K = 5 checkpoint rescore, and a 5-bag XGBoost head
+# with diversified tree geometry.
+plus_multiseed:
+  cv:
+    multi_seed_n: 5
+  training:
+    early_stop_by: xgboost
+    ckpt_top_k: 5
+  model:
+    decoder: multihead
+  losses:
+    lambda_sup: 2.0
+    loss_binary: focal
+  inference:
+    pair_features: plain+topo+dech
+    xgb_n_bags: 5
+    xgb_n_estimators: 400
